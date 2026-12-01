@@ -1,7 +1,11 @@
 import SwiftUI
 
 struct ConversationsView: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @ObservedObject private var store = LiveChatStore.shared
+    @State private var selectedRoomID: String?
+    @State private var columnVisibility: NavigationSplitViewVisibility = .all
+    @State private var detailIsVisible = false
     @State private var searchText = ""
     @State private var onlyUnread = false
     @State private var searchPresented = false
@@ -9,84 +13,141 @@ struct ConversationsView: View {
     private var filteredRooms: [ChatRoom] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         return store.activeRooms.filter {
-            (!onlyUnread || $0.hasUnread) && (query.isEmpty || $0.person.name.localizedCaseInsensitiveContains(query)
-                || $0.lastMessage?.localizedCaseInsensitiveContains(query) == true)
+            (!onlyUnread || $0.hasUnread)
+                && (query.isEmpty || $0.person.name.localizedCaseInsensitiveContains(query)
+                    || $0.lastMessage?.localizedCaseInsensitiveContains(query) == true)
         }
     }
 
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Text("대화").font(.title.weight(.bold))
-                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("conversations.title")
-                    Spacer()
-                    Button {
-                        searchPresented.toggle()
-                        if !searchPresented { searchText = "" }
-                    } label: {
-                        Image(systemName: searchPresented ? "xmark" : "magnifyingglass")
-                            .frame(width: 44, height: 44).background(Color.naldamPaper, in: Circle())
-                    }.accessibilityLabel(searchPresented ? "검색 닫기" : "대화 검색")
-                    NavigationLink { BlockedPeopleView() } label: {
-                        Image(systemName: "person.crop.circle.badge.checkmark")
-                            .frame(width: 44, height: 44).background(Color.naldamPaper, in: Circle())
-                    }.accessibilityLabel("차단한 프로필 관리")
-                }.foregroundStyle(Color.naldamInk)
-                Text("작은 안부가 쌓여, 조금 더 가까이.")
-                    .font(.subheadline).foregroundStyle(Color.naldamSecondary)
-                if searchPresented { NaldamSearchField(text: $searchText, prompt: "이름이나 최근 메시지 검색") }
-                SocialStorageWarning(message: store.errorMessage)
-                if store.errorMessage != nil {
-                    Button("다시 연결하기") { store.reconnect() }.frame(minHeight: 44)
-                }
-                Picker("대화 보기", selection: $onlyUnread) {
-                    Text("전체").tag(false)
-                    Text("안 읽음 \(unreadThreadCount)").tag(true)
-                }.pickerStyle(.segmented).accessibilityIdentifier("conversations.filter")
-                if !store.incomingRequests.isEmpty { incomingRequestsCard }
-                if !store.outgoingRequests.isEmpty { outgoingRequestsCard }
-                HStack {
-                    Text("이어가는 이야기").font(.subheadline.weight(.semibold))
-                    Spacer()
-                    if !store.activeRooms.isEmpty {
-                        Text("\(store.activeRooms.count)").font(.subheadline).foregroundStyle(Color.naldamSecondary)
-                    }
-                }.foregroundStyle(Color.naldamInk)
-                if store.isLoading && store.rooms.isEmpty {
-                    ProgressView("대화를 불러오고 있어요").frame(maxWidth: .infinity).padding(24)
-                } else if store.activeRooms.isEmpty {
-                    NaldamEmptyState(symbol: "bubble.left.and.bubble.right", title: "첫 이야기를 기다리고 있어요", message: "발견에서 닮은 관심사를 찾고 인사를 건네 보세요. 상대가 수락하면 대화를 시작할 수 있어요.")
-                } else if filteredRooms.isEmpty {
-                    NaldamEmptyState(symbol: onlyUnread ? "envelope.open" : "magnifyingglass", title: onlyUnread ? "모든 이야기를 읽었어요" : "찾는 대화가 없어요", message: onlyUnread ? "새로운 이야기가 도착하면 이곳에서 볼 수 있어요." : "다른 이름이나 최근 메시지로 검색해 보세요.")
-                } else {
-                    LazyVStack(spacing: 0) {
-                        ForEach(filteredRooms) { room in
-                            NavigationLink { ChatDetailView(conversationID: room.id) } label: {
-                                ConversationRow(conversation: room, draft: store.draft(for: room.id))
-                            }.buttonStyle(.plain)
-                            if room.id != filteredRooms.last?.id {
-                                Rectangle().fill(Color.naldamLine).frame(height: 1).padding(.leading, 68)
-                            }
-                        }
-                    }
-                }
-                Label("서두르지 않아도 괜찮아요.", systemImage: "leaf")
-                    .font(.footnote).foregroundStyle(Color.naldamSecondary).frame(maxWidth: .infinity)
-            }.padding(.horizontal, 22).padding(.top, 5).padding(.bottom, 105)
-                .frame(maxWidth: 650).frame(maxWidth: .infinity)
+    init() {
+        #if DEBUG
+        if NaldamRuntime.screenshotScreen == "chat" {
+            _selectedRoomID = State(initialValue: "screenshot-forest__screenshot-owner")
         }
+        #endif
+    }
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $columnVisibility) {
+            conversationList
+                .navigationSplitViewColumnWidth(min: 230, ideal: 260, max: 320)
+        } detail: {
+            NavigationStack {
+                if let selectedRoomID {
+                    ChatDetailView(conversationID: selectedRoomID, managesTabBar: false)
+                        .id(selectedRoomID)
+                        .onAppear { detailIsVisible = true }
+                        .onDisappear { detailIsVisible = false }
+                } else {
+                    NaldamEmptyState(
+                        symbol: "envelope.open", title: "이야기를 펼쳐보세요",
+                        message: "대화를 고르면 이곳에서 이어갈 수 있어요."
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(Color.appBackground)
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 300, ideal: 350, max: .infinity)
+        }
+        .navigationSplitViewStyle(.balanced)
+        .naldamTabBarHidden(sizeClass != .regular && detailIsVisible)
+        .onChange(of: store.activeRooms.map(\.id)) { _, ids in
+            if let selectedRoomID, !ids.contains(selectedRoomID) {
+                self.selectedRoomID = nil
+                detailIsVisible = false
+            }
+        }
+    }
+
+    private var conversationList: some View {
+        List(selection: $selectedRoomID) {
+            conversationHeader
+                .listRowInsets(EdgeInsets(top: 5, leading: 22, bottom: 12, trailing: 22))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            if store.isLoading && store.rooms.isEmpty {
+                ProgressView("대화를 불러오고 있어요")
+                    .listRowBackground(Color.clear)
+            } else if filteredRooms.isEmpty {
+                NaldamEmptyState(
+                    symbol: "bubble.left.and.bubble.right",
+                    title: store.activeRooms.isEmpty ? "첫 이야기를 기다리고 있어요" : "찾는 대화가 없어요",
+                    message: store.activeRooms.isEmpty ? "발견에서 닮은 관심사를 찾고 인사를 건네 보세요." : "필터나 검색어를 바꿔보세요."
+                )
+                .listRowSeparator(.hidden).listRowBackground(Color.clear)
+            } else {
+                ForEach(filteredRooms) { room in
+                    NavigationLink(value: room.id) {
+                        ConversationRow(conversation: room, draft: store.draft(for: room.id))
+                    }
+                    .accessibilityIdentifier("conversation.\(room.id)")
+                    .listRowInsets(EdgeInsets(top: 0, leading: 22, bottom: 0, trailing: 22))
+                    .listRowBackground(selectedRoomID == room.id ? Color.naldamSoft : Color.clear)
+                    .listRowSeparatorTint(Color.naldamLine)
+                }
+            }
+            Label("서두르지 않아도 괜찮아요.", systemImage: "leaf")
+                .font(.footnote).foregroundStyle(Color.naldamSecondary)
+                .listRowSeparator(.hidden).listRowBackground(Color.clear)
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             InterestEnvelopePocket().frame(height: 38).background(Color.appBackground)
                 .allowsHitTesting(false).accessibilityHidden(true)
         }
         .background { NaldamEnvelopeBackground() }
-        .navigationTitle("대화").navigationBarTitleDisplayMode(.large)
-        .toolbar(.hidden, for: .navigationBar)
+        .navigationTitle("").navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+    }
+
+    private var conversationHeader: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Text("대화").font(.title.weight(.bold))
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("conversations.title")
+                Spacer()
+                Button {
+                    searchPresented.toggle()
+                    if !searchPresented { searchText = "" }
+                } label: {
+                    Image(systemName: searchPresented ? "xmark" : "magnifyingglass")
+                        .frame(width: 44, height: 44).background(Color.naldamPaper, in: Circle())
+                }.accessibilityLabel(searchPresented ? "검색 닫기" : "대화 검색")
+                NavigationLink {
+                    BlockedPeopleView()
+                } label: {
+                    Image(systemName: "person.crop.circle.badge.checkmark")
+                        .frame(width: 44, height: 44).background(Color.naldamPaper, in: Circle())
+                }.accessibilityLabel("차단한 프로필 관리")
+            }.foregroundStyle(Color.naldamInk)
+            Text("작은 안부가 쌓여, 조금 더 가까이.")
+                .font(.subheadline).foregroundStyle(Color.naldamSecondary)
+            if searchPresented { NaldamSearchField(text: $searchText, prompt: "이름이나 최근 메시지 검색") }
+            SocialStorageWarning(message: store.errorMessage)
+            if store.errorMessage != nil {
+                Button("다시 연결하기") { store.reconnect() }.frame(minHeight: 44)
+            }
+            Picker("대화 보기", selection: $onlyUnread) {
+                Text("전체").tag(false)
+                Text("안 읽음 \(unreadThreadCount)").tag(true)
+            }.pickerStyle(.segmented).accessibilityIdentifier("conversations.filter")
+            if !store.incomingRequests.isEmpty { incomingRequestsCard }
+            if !store.outgoingRequests.isEmpty { outgoingRequestsCard }
+            HStack {
+                Text("이어가는 이야기").font(.subheadline.weight(.semibold))
+                Spacer()
+                if !store.activeRooms.isEmpty {
+                    Text("\(store.activeRooms.count)").font(.subheadline).foregroundStyle(Color.naldamSecondary)
+                }
+            }.foregroundStyle(Color.naldamInk)
+        }
     }
 
     private var incomingRequestsCard: some View {
-        NavigationLink { IncomingRequestsView() } label: {
+        NavigationLink {
+            IncomingRequestsView()
+        } label: {
             HStack(spacing: 12) {
                 Image(systemName: "envelope").font(.title3.weight(.light))
                     .foregroundStyle(Color.naldamAccent).frame(width: 43, height: 47)
@@ -108,7 +169,9 @@ struct ConversationsView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("내가 건넨 인사").font(.headline)
             ForEach(store.outgoingRequests) { room in
-                NavigationLink { SocialRequestView(person: room.person) } label: {
+                NavigationLink {
+                    SocialRequestView(person: room.person)
+                } label: {
                     HStack {
                         Text(room.person.name)
                         Spacer()

@@ -118,7 +118,18 @@ struct InterestBottomSheet: View {
                     .padding(.top, 8)
                 }
 
-                profileSummary
+                if sheetState == .collapsed && height < 180 {
+                    HStack(spacing: 12) {
+                        ProfilePhotoPicker(width: 36, height: 42)
+                        Text("나의 관심사").font(.headline)
+                        Spacer(minLength: 0)
+                        Button("\(visibleTags.count) / 6 · 편집") { move(to: .expanded) }
+                            .font(.subheadline).frame(minHeight: 44)
+                            .accessibilityIdentifier("interests.compactEdit")
+                    }.foregroundStyle(Color.naldamAccent)
+                } else {
+                    profileSummary
+                }
 
                 if sheetState == .mid {
                     Text("좋아하는 것에서 이야기가 시작돼요.\n나를 닮은 관심사를 담아보세요.")
@@ -139,10 +150,11 @@ struct InterestBottomSheet: View {
 
                 if sheetState == .expanded { editingContent }
             }
-            .frame(maxWidth: .infinity)
             .padding(.horizontal, 26)
             .padding(.top, sheetState == .collapsed ? 56 : 62)
             .padding(.bottom, sheetState == .collapsed ? 0 : 24)
+            .frame(maxWidth: 650)
+            .frame(maxWidth: .infinity)
         }
         .scrollDisabled(sheetState == .collapsed)
         .scrollIndicators(.hidden)

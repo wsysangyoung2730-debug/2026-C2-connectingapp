@@ -1,7 +1,9 @@
 import SwiftUI
 
 struct ChatDetailView: View {
+    @Environment(\.horizontalSizeClass) private var sizeClass
     let conversationID: String
+    var managesTabBar = true
     @Environment(\.dismiss) private var dismiss
     @ObservedObject private var store = LiveChatStore.shared
     @State private var draft = ""
@@ -86,7 +88,7 @@ struct ChatDetailView: View {
         .navigationTitle(conversation?.person.name ?? "대화")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
-        .naldamTabBarHidden()
+        .naldamTabBarHidden(managesTabBar && sizeClass != .regular)
         .toolbar {
             ToolbarItem(placement: .principal) {
                 VStack(spacing: 2) {

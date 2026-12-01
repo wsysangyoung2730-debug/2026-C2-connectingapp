@@ -17,11 +17,7 @@ struct ContentView: View {
     var body: some View {
         Group {
             #if DEBUG
-            if NaldamRuntime.screenshotScreen == "chat" {
-                NavigationStack {
-                    SocialAccessGate { ChatDetailView(conversationID: "screenshot-forest__screenshot-owner") }
-                }
-            } else if NaldamRuntime.screenshotScreen == "journal" {
+            if NaldamRuntime.screenshotScreen == "journal" {
                 NavigationStack { QuizPageView(date: Calendar.current.date(byAdding: .day, value: -1, to: .now)!) }
             } else {
                 appContent

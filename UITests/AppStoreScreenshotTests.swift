@@ -5,6 +5,7 @@ import XCTest
 @MainActor
 final class AppStoreScreenshotTests: XCTestCase {
     func testCaptureStoreScreens() {
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["-naldam-ui-testing", "-naldam-seeded-ui", "-naldam-store-screenshot"]
         app.launch()
@@ -25,9 +26,9 @@ final class AppStoreScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["discover.greet"].waitForExistence(timeout: 10))
         capture("store-05-discover", app)
         app.buttons["tab.conversations"].tap()
-        XCTAssertTrue(app.staticTexts["conversations.title"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["conversations.title"].waitForExistence(timeout: 5))
         capture("store-06-conversations", app)
-        let conversation = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "산책길에서 만난 작은 풍경")).firstMatch
+        let conversation = app.descendants(matching: .any).matching(identifier: "conversation.screenshot-forest__screenshot-owner").firstMatch
         XCTAssertTrue(conversation.waitForExistence(timeout: 5))
         conversation.tap()
         XCTAssertTrue(app.buttons["대화 관리"].waitForExistence(timeout: 5))

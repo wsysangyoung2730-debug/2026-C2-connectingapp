@@ -1,5 +1,5 @@
-import SwiftUI
 import SwiftData
+import SwiftUI
 
 struct QuizPageView: View {
     @Environment(\.dismiss) private var dismiss
@@ -32,42 +32,47 @@ struct QuizPageView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                dateHeader
-                if isFuture {
-                    NaldamEmptyState(symbol: "calendar", title: "아직 오지 않은 하루예요", message: "오늘의 이야기를 먼저 남겨보세요.")
-                } else {
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text(isToday ? "오늘의 질문" : "그날의 질문")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(Color.naldamAccent)
-                        Text(question.isEmpty ? DailyQuestionProvider.question(for: date) : question)
-                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                            .foregroundStyle(Color.naldamInk)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                    writingPaper
-                    privacyRow
-                    Button(action: saveRecord) {
-                        HStack {
-                            Spacer(minLength: 0)
-                            Text(savedFeedback ? "기록을 저장했어요" : (savedAnswer == nil ? "기록 저장" : (hasChanges ? "수정 내용 저장" : "저장된 기록")))
-                            Spacer(minLength: 0)
-                            Image(systemName: savedFeedback || (!canSave && savedAnswer != nil) ? "checkmark" : "arrow.right")
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    dateHeader
+                    if isFuture {
+                        NaldamEmptyState(symbol: "calendar", title: "아직 오지 않은 하루예요", message: "오늘의 이야기를 먼저 남겨보세요.")
+                    } else {
+                        NaldamAdaptiveColumns(width: geometry.size.width) {
+                            VStack(alignment: .leading, spacing: 12) {
+                                Text(isToday ? "오늘의 질문" : "그날의 질문")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(Color.naldamAccent)
+                                Text(question.isEmpty ? DailyQuestionProvider.question(for: date) : question)
+                                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                                    .foregroundStyle(Color.naldamInk)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }.frame(maxWidth: .infinity, alignment: .leading)
+                            VStack(alignment: .leading, spacing: 20) {
+                                writingPaper
+                                privacyRow
+
+                            }.frame(maxWidth: .infinity)
                         }
                     }
-                    .buttonStyle(NaldamPrimaryButtonStyle())
-                    .disabled(!canSave)
-                    .accessibilityIdentifier("journal.save")
                 }
+                .padding(.horizontal, 24)
+                .padding(.top, 22)
+                .padding(.bottom, 32)
+                .frame(maxWidth: 1080).frame(maxWidth: .infinity)
             }
-            .padding(.horizontal, 24)
-            .padding(.top, 22)
-            .padding(.bottom, 32)
         }
         .scrollDismissesKeyboard(.interactively)
         .background(Color.appBackground)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !isFuture {
+                saveButton
+                    .padding(.horizontal, 24).padding(.vertical, 12)
+                    .frame(maxWidth: 650).frame(maxWidth: .infinity)
+                    .background(Color.appBackground)
+            }
+        }
         .navigationTitle(isToday ? "오늘의 기록" : "그날의 기록")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
@@ -114,19 +119,19 @@ struct QuizPageView: View {
         }
         .onDisappear { _ = persistDraftIfNeeded() }
         .alert("기록을 삭제할까요?", isPresented: $showDeleteConfirmation) {
-            Button("취소", role: .cancel) { }
+            Button("취소", role: .cancel) {}
             Button("삭제", role: .destructive, action: deleteRecord)
         } message: {
             Text("이 날짜의 기록과 임시 작성 내용이 이 기기에서 삭제돼요. 삭제한 내용은 되돌릴 수 없어요.")
         }
         .alert("임시 작성을 지울까요?", isPresented: $showDiscardConfirmation) {
-            Button("취소", role: .cancel) { }
+            Button("취소", role: .cancel) {}
             Button("지우기", role: .destructive, action: discardDraft)
         } message: {
             Text(savedAnswer == nil ? "아직 저장하지 않은 작성 내용이 지워져요." : "마지막으로 저장한 기록으로 돌아가요. 저장된 기록은 지워지지 않아요.")
         }
         .alert("나만 보는 기록", isPresented: $showPrivacyInfo) {
-            Button("확인", role: .cancel) { }
+            Button("확인", role: .cancel) {}
         } message: {
             Text("기록은 이 기기에 저장돼요. 발견이나 대화에 자동으로 공유되지 않아요. 앱을 삭제하면 기록이 사라질 수 있으니 소중한 기록은 별도로 보관해주세요.")
         }
@@ -135,6 +140,20 @@ struct QuizPageView: View {
         } message: {
             Text(errorMessage ?? "")
         }
+    }
+
+    private var saveButton: some View {
+        Button(action: saveRecord) {
+            HStack {
+                Spacer(minLength: 0)
+                Text(savedFeedback ? "기록을 저장했어요" : (savedAnswer == nil ? "기록 저장" : (hasChanges ? "수정 내용 저장" : "저장된 기록")))
+                Spacer(minLength: 0)
+                Image(systemName: savedFeedback || (!canSave && savedAnswer != nil) ? "checkmark" : "arrow.right")
+            }
+        }
+        .buttonStyle(NaldamPrimaryButtonStyle())
+        .disabled(!canSave)
+        .accessibilityIdentifier("journal.save")
     }
 
     private var dateHeader: some View {
@@ -202,7 +221,9 @@ struct QuizPageView: View {
     }
 
     private var privacyRow: some View {
-        Button { showPrivacyInfo = true } label: {
+        Button {
+            showPrivacyInfo = true
+        } label: {
             HStack(spacing: 14) {
                 Image(systemName: "lock.fill")
                     .font(.title3)
