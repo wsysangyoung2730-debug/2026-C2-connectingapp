@@ -40,6 +40,23 @@ swift compose.swift "$PWD"
 
 펼칠수록 넓어지는 나만의 하루. 오늘의 질문에 답하고, 여섯 가지 관심사로 나를 소개해 보세요. 닮은 취향의 친구와 작은 안부를 나누고, iPhone Duo의 넓은 화면에서 기록과 대화를 편안하게 이어가세요.
 
+## App Store 심사 제출 · 2026-12-01
+
+날담 1.1 (빌드 4)을 한국 App Store 심사에 제출했습니다. 제출 직후 App Store Connect에서 ‘심사 대기 중’을 확인했으며 승인 후 수동 출시로 설정했습니다.
+
+**스토어에 저장한 업데이트 설명**
+
+iPhone Duo를 펼치면 오늘의 질문과 최근 기록 5개를 한눈에 볼 수 있어요. 질문을 보면서 답을 쓰고, 발견에서는 닮은 관심사의 친구들을 나란히 살펴보세요. 대화 목록에서 친구를 선택하면 옆에 채팅방이 열리고, 화면을 접어도 같은 대화가 이어집니다.
+
+**Duo에 등록한 스크린샷 6장** (스토어 표시 순서)
+
+1. [홈 · 펼친 화면](promo/inner/01-home.png)
+2. [기록 · 펼친 화면](promo/inner/02-journal.png)
+3. [관심사 · 접은 화면](promo/outer/03-interests.png)
+4. [발견 · 펼친 화면](promo/inner/04-discover.png)
+5. [대화 목록 · 접은 화면](promo/outer/05-conversations.png)
+6. [개별 채팅 · 펼친 화면](promo/inner/06-chat.png)
+
 ## 화면 변경
 
 - 모델 이름 대신 실제 창 너비와 가로 크기 분류를 사용합니다. 큰 글자 설정에서는 한 열로 되돌립니다.
@@ -54,5 +71,3 @@ swift compose.swift "$PWD"
 
 - [Apple Duo 앱 준비 안내](https://developer.apple.com/videos/play/tech-talks/111461/)
 - [Apple 스크린샷 규격](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications)
-
-이미지는 실제 화면 위에 프로모션 문구를 합성한 스토어용 자료입니다. 실기기 검증, 새 빌드 업로드, App Store Connect 등록은 별도 작업입니다.

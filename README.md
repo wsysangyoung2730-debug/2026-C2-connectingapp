@@ -2,6 +2,12 @@
 
 하루의 질문에 답하며 나를 기록하고, 관심사를 통해 연결되는 iOS 앱입니다. 봉투 기반 PAPER UI를 유지하며 **Apple 로그인과 Firebase Firestore 1:1 채팅**을 연결했습니다. 실제 서비스 사용에는 [Firebase·Apple 설정](docs/FIREBASE_SETUP.md)이 필요합니다. 설정 파일이 없어도 홈과 개인 기록은 사용할 수 있습니다.
 
+## iPhone Duo 업데이트 · 1.1 (빌드 4)
+
+iPhone Duo를 펼치면 홈에서 오늘의 질문과 최근 기록 5개를 함께 볼 수 있습니다. 기록 화면은 질문과 답변을, 발견 화면은 첫 추천과 추가 추천 목록을 나란히 보여줍니다. 대화 목록에서 채팅방을 열고 Duo를 접으면 같은 대화가 한 화면으로 이어집니다.
+
+2026년 12월 1일 한국 App Store에 빌드 4를 심사 제출했습니다. 제출 직후 확인한 상태는 **심사 대기 중**이며, 승인 후 수동 출시로 설정했습니다. [화면 비교와 제출한 스크린샷](design/iphone-duo/README.md) · [PR #22](https://github.com/wsysangyoung2730-debug/2026-C2-connectingapp/pull/22)
+
 ## 구현한 화면
 
 - **홈**: 오늘의 질문, 저장·이어쓰기 상태, 실제 주간 기록 현황, 최근 기록 5개와 개별 기록 이동, 프로필 편집
@@ -78,7 +84,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcrun simctl addmedia \
 
 기존 C2 일부 컴포넌트는 참고용으로 남아 있으나 새 진입 흐름에서는 사용하지 않습니다. 앱 아이콘은 `scripts/render-app-icon.swift`의 원본 벡터 경로로 재생성할 수 있습니다.
 
-## 다음 출시 작업
+## 이전 버전 출시 준비 기록
 
 ### 2026년 10월 23일 제출 준비 상태
 
