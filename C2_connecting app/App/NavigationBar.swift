@@ -64,7 +64,9 @@ struct NaldamTabRoot: View {
 
     init() {
         #if DEBUG
-        if let screen = NaldamRuntime.screenshotScreen, let tab = MainTab(rawValue: screen) {
+        if NaldamRuntime.screenshotScreen == "chat" {
+            _selectedTab = State(initialValue: .conversations)
+        } else if let screen = NaldamRuntime.screenshotScreen, let tab = MainTab(rawValue: screen) {
             _selectedTab = State(initialValue: tab)
         }
         #endif
@@ -85,7 +87,7 @@ struct NaldamTabRoot: View {
                         .toolbar(.hidden, for: .tabBar)
                 }
                 Tab("대화", systemImage: "bubble.left.and.bubble.right", value: .conversations) {
-                    NavigationStack { SocialAccessGate { ConversationsView() } }
+                    SocialAccessGate { ConversationsView() }
                         .id(session.userID ?? "signed-out")
                         .environment(\.naldamTab, .conversations)
                         .toolbar(.hidden, for: .tabBar)

@@ -14,104 +14,121 @@ struct DiscoveryView: View {
             let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
             return store.room(for: person.id)?.isBlocked != true
                 && (selectedInterest == "추천" || person.interests.map(ChatProfile.normalized).contains(ChatProfile.normalized(selectedInterest)))
-                && (query.isEmpty || ([person.name, person.interests.map { "#\($0)" }.joined(separator: " · ")] + person.interests).contains { $0.localizedCaseInsensitiveContains(query) })
+                && (query.isEmpty
+                    || ([person.name, person.interests.map { "#\($0)" }.joined(separator: " · ")] + person.interests).contains {
+                        $0.localizedCaseInsensitiveContains(query)
+                    })
         }.sorted {
-            let lhs = $0.sharedInterests(with: interests).count, rhs = $1.sharedInterests(with: interests).count
+            let lhs = $0.sharedInterests(with: interests).count
+            let rhs = $1.sharedInterests(with: interests).count
             return lhs == rhs ? $0.name < $1.name : lhs > rhs
         }
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Text("발견").font(.title.weight(.bold))
-                        .accessibilityAddTraits(.isHeader).accessibilityIdentifier("discover.title")
-                    Spacer()
-                    Button {
-                        searchPresented.toggle()
-                        if !searchPresented { searchText = "" }
-                    } label: {
-                        Image(systemName: searchPresented ? "xmark" : "magnifyingglass")
-                            .frame(width: 44, height: 44)
-                            .background(Color.naldamPaper, in: Circle())
-                    }.accessibilityLabel(searchPresented ? "검색 닫기" : "발견 검색")
-                }
-                Text("좋아하는 것에서 시작되는 새로운 사이.")
-                    .font(.subheadline).foregroundStyle(Color.naldamSecondary)
-                if searchPresented { NaldamSearchField(text: $searchText, prompt: "이름이나 관심사 검색") }
-                SocialStorageWarning(message: store.errorMessage)
-                if interests.isEmpty {
-                    Label("홈의 봉투에 관심사를 담으면 닮은 친구를 먼저 볼 수 있어요.", systemImage: "envelope.open")
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack {
+                        Text("발견").font(.title.weight(.bold))
+                            .accessibilityAddTraits(.isHeader).accessibilityIdentifier("discover.title")
+                        Spacer()
+                        Button {
+                            searchPresented.toggle()
+                            if !searchPresented { searchText = "" }
+                        } label: {
+                            Image(systemName: searchPresented ? "xmark" : "magnifyingglass")
+                                .frame(width: 44, height: 44)
+                                .background(Color.naldamPaper, in: Circle())
+                        }.accessibilityLabel(searchPresented ? "검색 닫기" : "발견 검색")
+                    }
+                    Text("좋아하는 것에서 시작되는 새로운 사이.")
+                        .font(.subheadline).foregroundStyle(Color.naldamSecondary)
+                    if searchPresented { NaldamSearchField(text: $searchText, prompt: "이름이나 관심사 검색") }
+                    SocialStorageWarning(message: store.errorMessage)
+                    if interests.isEmpty {
+                        Label("홈의 봉투에 관심사를 담으면 닮은 친구를 먼저 볼 수 있어요.", systemImage: "envelope.open")
+                            .font(.caption).foregroundStyle(Color.naldamSecondary)
+                    }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 7) {
+                            ForEach(["추천"] + interests, id: \.self) { interest in
+                                Button {
+                                    selectedInterest = interest
+                                } label: {
+                                    Text(interest == "추천" ? interest : "#\(interest)")
+                                        .font(.subheadline).padding(.horizontal, 16).frame(minHeight: 42)
+                                        .foregroundStyle(selectedInterest == interest ? Color.naldamPaper : Color.naldamSecondary)
+                                        .background(selectedInterest == interest ? Color.naldamAccent : Color.naldamPaper, in: Capsule())
+                                        .overlay(Capsule().stroke(selectedInterest == interest ? Color.clear : Color.naldamLine, lineWidth: 0.8))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityAddTraits(selectedInterest == interest ? .isSelected : [])
+                            }
+                        }
+                    }
+                    if store.isLoading && people.isEmpty {
+                        ProgressView("닮은 관심사를 찾고 있어요").frame(maxWidth: .infinity).padding(28)
+                    } else if let first = people.first {
+                        NaldamAdaptiveColumns(width: geometry.size.width) {
+                            featuredPerson(first).frame(maxWidth: .infinity)
+                            if people.count > 1 {
+                                VStack(alignment: .leading, spacing: 12) {
+                                    Text("이런 친구도 만나보세요").font(.subheadline.weight(.semibold)).padding(.top, 3)
+                                    LazyVStack(spacing: 0) {
+                                        ForEach(Array(people.dropFirst())) { person in
+                                            NavigationLink {
+                                                PublicPersonView(person: person)
+                                            } label: {
+                                                HStack(spacing: 12) {
+                                                    ChatPersonPortrait(person: person, size: 45)
+                                                    VStack(alignment: .leading, spacing: 5) {
+                                                        Text(person.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.naldamInk)
+                                                        Text(person.interests.map { "#\($0)" }.joined(separator: " · "))
+                                                            .font(.caption).foregroundStyle(Color.naldamSecondary)
+                                                            .fixedSize(horizontal: false, vertical: true)
+                                                    }
+                                                    Spacer(minLength: 3)
+                                                    Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.naldamSecondary)
+                                                }.padding(.vertical, 13)
+                                            }.buttonStyle(.plain)
+                                            if person.id != people.last?.id { Divider().overlay(Color.naldamLine) }
+                                        }
+                                    }
+                                }.frame(maxWidth: .infinity, alignment: .topLeading)
+                            }
+                        }
+                    } else {
+                        NaldamEmptyState(symbol: "sparkle.magnifyingglass", title: "아직 닿는 이야기가 없어요", message: "다른 관심사나 이름으로 찾아보세요.")
+                        Button("전체 이야기 보기") {
+                            selectedInterest = "추천"
+                            searchText = ""
+                        }
+                        .buttonStyle(NaldamPrimaryButtonStyle())
+                    }
+                    if store.hasMoreProfiles {
+                        Button("친구 더 보기") { Task { await store.loadMoreProfiles() } }
+                            .frame(maxWidth: .infinity, minHeight: 44).disabled(store.isLoading)
+                    }
+                    if store.errorMessage != nil {
+                        Button("다시 연결하기") { store.reconnect() }.frame(minHeight: 44)
+                    }
+                    Text("공개된 관심사에서 시작해요. 개인 기록은 서로에게 보이지 않아요.")
                         .font(.caption).foregroundStyle(Color.naldamSecondary)
                 }
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 7) {
-                        ForEach(["추천"] + interests, id: \.self) { interest in
-                            Button { selectedInterest = interest } label: {
-                                Text(interest == "추천" ? interest : "#\(interest)")
-                                    .font(.subheadline).padding(.horizontal, 16).frame(minHeight: 42)
-                                    .foregroundStyle(selectedInterest == interest ? Color.naldamPaper : Color.naldamSecondary)
-                                    .background(selectedInterest == interest ? Color.naldamAccent : Color.naldamPaper, in: Capsule())
-                                    .overlay(Capsule().stroke(selectedInterest == interest ? Color.clear : Color.naldamLine, lineWidth: 0.8))
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityAddTraits(selectedInterest == interest ? .isSelected : [])
-                        }
-                    }
-                }
-                if store.isLoading && people.isEmpty {
-                    ProgressView("닮은 관심사를 찾고 있어요").frame(maxWidth: .infinity).padding(28)
-                } else if let first = people.first {
-                    featuredPerson(first)
-                    if people.count > 1 {
-                        Text("이런 친구도 만나보세요").font(.subheadline.weight(.semibold)).padding(.top, 3)
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(people.dropFirst())) { person in
-                                NavigationLink { PublicPersonView(person: person) } label: {
-                                    HStack(spacing: 12) {
-                                        ChatPersonPortrait(person: person, size: 45)
-                                        VStack(alignment: .leading, spacing: 5) {
-                                            Text(person.name).font(.subheadline.weight(.semibold)).foregroundStyle(Color.naldamInk)
-                                            Text(person.interests.map { "#\($0)" }.joined(separator: " · "))
-                                                .font(.caption).foregroundStyle(Color.naldamSecondary)
-                                                .fixedSize(horizontal: false, vertical: true)
-                                        }
-                                        Spacer(minLength: 3)
-                                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Color.naldamSecondary)
-                                    }.padding(.vertical, 13)
-                                }.buttonStyle(.plain)
-                                if person.id != people.last?.id { Divider().overlay(Color.naldamLine) }
-                            }
-                        }
-                    }
-                } else {
-                    NaldamEmptyState(symbol: "sparkle.magnifyingglass", title: "아직 닿는 이야기가 없어요", message: "다른 관심사나 이름으로 찾아보세요.")
-                    Button("전체 이야기 보기") { selectedInterest = "추천"; searchText = "" }
-                        .buttonStyle(NaldamPrimaryButtonStyle())
-                }
-                if store.hasMoreProfiles {
-                    Button("친구 더 보기") { Task { await store.loadMoreProfiles() } }
-                        .frame(maxWidth: .infinity, minHeight: 44).disabled(store.isLoading)
-                }
-                if store.errorMessage != nil {
-                    Button("다시 연결하기") { store.reconnect() }.frame(minHeight: 44)
-                }
-                Text("공개된 관심사에서 시작해요. 개인 기록은 서로에게 보이지 않아요.")
-                    .font(.caption).foregroundStyle(Color.naldamSecondary)
+                .foregroundStyle(Color.naldamInk)
+                .padding(.horizontal, 22).padding(.top, 5).padding(.bottom, 24)
+                .frame(maxWidth: 1080).frame(maxWidth: .infinity)
             }
-            .foregroundStyle(Color.naldamInk)
-            .padding(.horizontal, 22).padding(.top, 5).padding(.bottom, 105)
-            .frame(maxWidth: 650).frame(maxWidth: .infinity)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                InterestEnvelopePocket().frame(height: 38).background(Color.appBackground)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .background { NaldamEnvelopeBackground() }
+            .scrollDismissesKeyboard(.interactively)
+            .navigationTitle("발견").navigationBarTitleDisplayMode(.large)
+            .toolbar(.hidden, for: .navigationBar)
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            InterestEnvelopePocket().frame(height: 38).background(Color.appBackground)
-                .allowsHitTesting(false).accessibilityHidden(true)
-        }
-        .background { NaldamEnvelopeBackground() }
-        .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("발견").navigationBarTitleDisplayMode(.large)
-        .toolbar(.hidden, for: .navigationBar)
         .onChange(of: interests) { _, values in
             if !values.contains(selectedInterest) { selectedInterest = "추천" }
         }
@@ -125,7 +142,9 @@ struct DiscoveryView: View {
                 Spacer()
                 Text("오늘의 발견").foregroundStyle(Color.naldamSecondary)
             }.font(.caption)
-            NavigationLink { PublicPersonView(person: person) } label: {
+            NavigationLink {
+                PublicPersonView(person: person)
+            } label: {
                 HStack(spacing: 16) {
                     ChatPersonPortrait(person: person, size: 73)
                     VStack(alignment: .leading, spacing: 5) {
@@ -144,14 +163,22 @@ struct DiscoveryView: View {
                         .background(shared.contains(interest) ? Color.naldamSoft : Color.appBackground, in: Capsule())
                 }
             }
-            NavigationLink { SocialRequestView(person: person) } label: {
+            NavigationLink {
+                SocialRequestView(person: person)
+            } label: {
                 Label("인사 건네기", systemImage: "envelope")
             }
             .buttonStyle(NaldamPrimaryButtonStyle()).accessibilityIdentifier("discover.greet")
         }
         .padding(18)
-        .background(Color.naldamPaper, in: UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 49))
-        .overlay(UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 49).stroke(Color.naldamLine, lineWidth: 0.8))
+        .background(
+            Color.naldamPaper,
+            in: UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 49)
+        )
+        .overlay(
+            UnevenRoundedRectangle(topLeadingRadius: 26, bottomLeadingRadius: 26, bottomTrailingRadius: 26, topTrailingRadius: 49).stroke(
+                Color.naldamLine, lineWidth: 0.8)
+        )
         .shadow(color: Color.naldamInk.opacity(0.04), radius: 12, y: 5)
     }
 }
@@ -176,7 +203,9 @@ struct PublicPersonView: View {
                 }.naldamCard()
                 Text("개인 기록과 사진은 자동으로 공개되지 않아요.")
                     .font(.footnote).foregroundStyle(Color.naldamSecondary)
-                NavigationLink { SocialRequestView(person: person) } label: {
+                NavigationLink {
+                    SocialRequestView(person: person)
+                } label: {
                     Label("인사 건네기", systemImage: "envelope")
                 }.buttonStyle(NaldamPrimaryButtonStyle())
             }.padding(20)
